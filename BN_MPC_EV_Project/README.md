@@ -49,54 +49,71 @@ This section details the mathematical formulation, algorithmic design, and itera
 
 At every discrete time step $t$ (sampled at $\Delta t = 1.0\text{ s}$), the total electric vehicle power demand $P_{\text{dem}}(t)$ (in $\text{kW}$) must be satisfied by the combined output of the main lithium-ion battery pack ($P_{\text{batt}}$) and the supercapacitor bank ($P_{\text{sc}}$):
 
-$$P_{\text{dem}}(t) = P_{\text{batt}}(t) + P_{\text{sc}}(t)$$
+```math
+P_{\text{dem}}(t) = P_{\text{batt}}(t) + P_{\text{sc}}(t)
+```
 
 * **Sign convention:** Positive power ($P > 0$) represents **discharging** (acceleration / propulsion), while negative power ($P < 0$) represents **charging** (regenerative braking).
 
 #### A. Supercapacitor (SC) State-of-Charge Dynamics
-With a usable energy capacity of $E_{\text{sc,cap}} = 350\text{ Wh}$ ($350 \times 3.6 = 1260\text{ kJ}$), the normalized State of Charge $\text{SoC}_{\text{sc}}(t) \in [0.20,\; 0.90]$ evolves over a 1-second step as:
+With a usable energy capacity of $E_{\text{sc,cap}} = 350\text{ Wh}$ ($350 \times 3.6 = 1260\text{ kJ}$), the normalized State of Charge $\text{SoC}_{\text{sc}}(t) \in [0.20,0.90]$ evolves over a 1-second step as:
 
-$$\text{SoC}_{\text{sc}}(t+1) = \text{SoC}_{\text{sc}}(t) - \frac{P_{\text{sc}}(t)\,\Delta t}{E_{\text{sc,cap}} \cdot 3.6}$$
+```math
+\text{SoC}_{\text{sc}}(t+1) = \text{SoC}_{\text{sc}}(t) - \frac{P_{\text{sc}}(t)\,\Delta t}{E_{\text{sc,cap}} \cdot 3.6}
+```
 
 To prevent hardware damage and low-voltage inefficiency, the applied supercapacitor power $P_{\text{sc}}(t)$ is strictly clipped at every step by both its **converter rating** ($P_{\text{sc,max}} = \pm 80\text{ kW}$) and its **remaining energy headroom**:
 
-$$P_{\text{sc,disch,max}}(t) = \min\!\left(80.0,\; \frac{(\text{SoC}_{\text{sc}}(t) - 0.20)\, E_{\text{sc,cap}} \cdot 3.6}{\Delta t}\right)$$
+```math
+P_{\text{sc,disch,max}}(t) = \min\left(80.0, \frac{(\text{SoC}_{\text{sc}}(t) - 0.20)\, E_{\text{sc,cap}} \cdot 3.6}{\Delta t}\right)
+```
 
-$$P_{\text{sc,chrg,max}}(t) = \min\!\left(80.0,\; \frac{(0.90 - \text{SoC}_{\text{sc}}(t))\, E_{\text{sc,cap}} \cdot 3.6}{\Delta t}\right)$$
+```math
+P_{\text{sc,chrg,max}}(t) = \min\left(80.0, \frac{(0.90 - \text{SoC}_{\text{sc}}(t))\, E_{\text{sc,cap}} \cdot 3.6}{\Delta t}\right)
+```
 
-$$-P_{\text{sc,chrg,max}}(t) \;\le\; P_{\text{sc}}(t) \;\le\; P_{\text{sc,disch,max}}(t)$$
+```math
+-P_{\text{sc,chrg,max}}(t) \le P_{\text{sc}}(t) \le P_{\text{sc,disch,max}}(t)
+```
 
 #### B. Lumped Battery Thermal Model
 To evaluate whether candidate power splits drive the battery toward unsafe temperatures, a first-order lumped thermal model updates battery temperature $T_{\text{batt}}$ (in $^\circ\text{C}$) at each step using parameters fitted from real driving telemetry (`thermal_params.json`):
 
-$$I_{\text{batt}}(t) = \frac{P_{\text{batt}}(t) \cdot 1000}{\max(|V(t)|,\; 100.0)}$$
+```math
+I_{\text{batt}}(t) = \frac{P_{\text{batt}}(t) \cdot 1000}{\max(|V(t)|, 100.0)}
+```
 
-$$\frac{dT_{\text{batt}}}{dt} = a_{\text{heat}}\, I_{\text{batt}}^2(t) \;-\; b_{\text{cool}}\,\big(T_{\text{batt}}(t) - T_{\text{amb}}\big)$$
+```math
+\frac{dT_{\text{batt}}}{dt} = a_{\text{heat}}\, I_{\text{batt}}^2(t) - b_{\text{cool}}\,\big(T_{\text{batt}}(t) - T_{\text{amb}}\big)
+```
 
-$$T_{\text{batt}}(t+1) = T_{\text{batt}}(t) + \frac{dT_{\text{batt}}}{dt}\,\Delta t$$
+```math
+T_{\text{batt}}(t+1) = T_{\text{batt}}(t) + \frac{dT_{\text{batt}}}{dt}\,\Delta t
+```
 
 where the fitted coefficients are:
-* Heating coefficient: $a_{\text{heat}} = 5.1099 \times 10^{-8}\;^\circ\text{C}/(\text{s}\cdot\text{A}^2)$
-* Cooling coefficient: $b_{\text{cool}} = 1.5127 \times 10^{-5}\;\text{s}^{-1}$ (thermal time constant $\tau = 66,108.84\text{ s} \approx 18.4\text{ hours}$)
-* Ambient baseline: $T_{\text{amb}} = 29.96\;^\circ\text{C}$
+* Heating coefficient: $a_{\text{heat}} = 5.1099 \times 10^{-8}\ ^\circ\text{C}/(\text{s}\cdot\text{A}^2)$
+* Cooling coefficient: $b_{\text{cool}} = 1.5127 \times 10^{-5}\ \text{s}^{-1}$ (thermal time constant $\tau = 66,108.84\text{ s} \approx 18.4\text{ hours}$)
+* Ambient baseline: $T_{\text{amb}} = 29.96\ ^\circ\text{C}$
 
 ### 2.2 Baseline Controllers: Establishing Fair Benchmarks
 
 To prove that probabilistic forecasting and optimization genuinely add value, two simpler baselines were implemented under the exact same physical constraints:
 
-### 1. Rule-Based (`RB`) Controller
+#### 1. Rule-Based (`RB`) Controller
 A purely reactive threshold strategy that requires zero forecasting:
 
 ```math
-P_{\text{sc}}^{\text{RB}}(t) =
-\begin{cases}
-\min(P_{\text{dem}}(t) - 25.0,\; 80.0), & \text{if } P_{\text{dem}}(t) > 25.0\text{ kW and } \text{SoC}_{\text{sc}}(t) > 0.20 \\
-\max(P_{\text{dem}}(t) + 10.0,\; -80.0), & \text{if } P_{\text{dem}}(t) < -10.0\text{ kW and } \text{SoC}_{\text{sc}}(t) < 0.90 \\
+P_{\text{sc}}^{\text{RB}}(t) = \begin{cases}
+\min(P_{\text{dem}}(t) - 25.0, 80.0), & \text{if } P_{\text{dem}}(t) > 25.0\text{ kW and } \text{SoC}_{\text{sc}}(t) > 0.20 \\
+\max(P_{\text{dem}}(t) + 10.0, -80.0), & \text{if } P_{\text{dem}}(t) < -10.0\text{ kW and } \text{SoC}_{\text{sc}}(t) < 0.90 \\
 0, & \text{otherwise}
 \end{cases}
 ```
 
-### 2. Deterministic MPC (`Det-MPC`)
+*Weakness:* It has no awareness of upcoming load transitions or SoC recovery, frequently draining the SC down to `0.20` during moderate accelerations.
+
+#### 2. Deterministic MPC (`Det-MPC`)
 Uses the exact same receding-horizon optimizer as the Bayesian Network controller, but replaces the probabilistic forecast with a **naive persistence assumption** over the 5-second horizon ($H = 5\text{ s}$):
 
 ```math
@@ -112,7 +129,9 @@ To capture real-world driving stochasticity, power demand transitions are modele
 #### A. Causal Structure & Discretization
 Instead of predicting future power from current power alone (a simple 1st-order Markov chain), the network conditions on **three parent variables** to capture momentum (acceleration vs. deceleration) and battery state:
 
-$$\big(P_{t-1},\; P_t,\; \text{SoC}_{\text{batt},t}\big) \;\longrightarrow\; P_{t+1}$$
+```math
+\big(P_{t-1}, P_t, \text{SoC}_{\text{batt},t}\big) \longrightarrow P_{t+1}
+```
 
 In the baseline **Coarse BN (`BN-Coarse`)**, power is discretized into $6$ coarse bins and battery SoC into $4$ bins:
 * Total theoretical parent combinations: $6 \times 6 \times 4 = 144$ states (`133` actually observed in training).
@@ -122,7 +141,7 @@ A naive way to improve forecast precision is to increase the number of power bin
 
 To resolve this accuracy-vs-sparsity trade-off, this project introduces an **Asymmetric Lookup** design (**Coarse Parents $\rightarrow$ Fine Output Sub-bins**):
 
-1. **Coarse Parent Keys (Preserving Data Density):** The conditioning tuple $(b_{t-1},\; b_t,\; s_t)$ stays strictly in the dense $6 \times 6 \times 4$ space.
+1. **Coarse Parent Keys (Preserving Data Density):** The conditioning tuple $(b_{t-1}, b_t, s_t)$ stays strictly in the dense $6 \times 6 \times 4$ space.
 2. **Data-Driven Output Splitting:** Inside the target column $P_{t+1}$, any coarse bin containing at least `MIN_COARSE_FOR_SPLIT = 3000` training samples is subdivided into `N_SUB_BINS = 3` quantile sub-bins (expanding the output space up to `18` fine sub-bins).
 3. **Two-Sided Fallback Rule:** When generating the conditional distribution $P(P_{t+1} \mid b_{t-1}, b_t, s_t)$ for a specific parent key:
    * If the parent key has $\ge 100$ observed training rows (`MIN_PARENT_ROWS = 100`), the model emits probabilities over the **fine sub-bins** (achieved for `75` dense parent states).
@@ -132,36 +151,46 @@ To resolve this accuracy-vs-sparsity trade-off, this project introduces an **Asy
 
 ### 2.4 Fixed-Budget Scenario Tree Expansion (`heapq`)
 
-Evaluating *every* possible future branch across a 5-second horizon ($H = 5$) grows exponentially ($O(|S|^H)$), which would make real-time control impractical. Instead, the controller builds an **expected power trajectory** using a **fixed-budget best-first search** (`expand_bn_tree_asym`) powered by a Python min-heap (`heapq`, storing negated cumulative probabilities):
+Evaluating *every* possible future branch across a 5-second horizon ($H = 5$) grows exponentially $O(\lvert S \rvert^H)$, which would make real-time control impractical. Instead, the controller builds an **expected power trajectory** using a **fixed-budget best-first search** (`expand_bn_tree_asym`) powered by a Python min-heap (`heapq`, storing negated cumulative probabilities):
 
-1. **Initialize:** Push the root state $(-1.0,\; k=0,\; b_{t-1},\; b_t)$ into the heap with cumulative probability $p_{\text{cum}} = 1.0$.
-2. **Best-First Expansion (Budget: `MAX_TREE_NODES = 50`):**
-   * Pop the node with the highest cumulative probability $p_{\text{cum}}$ from the heap.
-   * Look up its conditional transition distribution $P(s_{\text{next}} \mid b_{t-1}, b_t, s_t)$ from the BN table.
-   * For each child state $s_{\text{next}}$ with $p_{\text{child}} = p_{\text{cum}} \cdot P(s_{\text{next}} \mid \cdot) \ge 10^{-4}$:
-     * Accumulate its probability-weighted mean power into horizon step $k$:
-       $$\text{num}[k] \mathrel{+}= p_{\text{child}} \cdot \bar{P}(s_{\text{next}}), \qquad \text{den}[k] \mathrel{+}= p_{\text{child}}$$
-     * If $k + 1 < H$, map the predicted fine sub-bin back to its parent coarse bin ($b_{\text{next}} =$ `fine_to_coarse` $[s_{\text{next}}]$) and push $(-p_{\text{child}},\; k+1,\; b_t,\; b_{\text{next}})$ onto the heap.
+#### 1. Initialize
+Push the root state $(-1.0, k=0, b_{t-1}, b_t)$ into the heap with cumulative probability $p_{\text{cum}} = 1.0$.
 
-3. **Normalize Expected Horizon:** After `50` node expansions, compute the probability-weighted expected power demand for each look-ahead second:
+#### 2. Best-First Expansion (Budget: `MAX_TREE_NODES = 50`)
+Pop the node with the highest cumulative probability $p_{\text{cum}}$ from the heap and look up its conditional transition distribution $P(s_{\text{next}} \mid b_{t-1}, b_t, s_t)$ from the BN table. For each child state $s_{\text{next}}$ with $p_{\text{child}} = p_{\text{cum}} \cdot P(s_{\text{next}} \mid \cdot) \ge 10^{-4}$:
+* Accumulate its probability-weighted mean power into horizon step $k$:
+
+```math
+\text{num}[k] \mathrel{+}= p_{\text{child}} \cdot \bar{P}(s_{\text{next}}), \qquad \text{den}[k] \mathrel{+}= p_{\text{child}}
+```
+
+* If $k + 1 < H$, map the predicted fine sub-bin back to its parent coarse bin using `fine_to_coarse` ($b_{\text{next}} = \text{fine-to-coarse}[s_{\text{next}}]$) and push $(-p_{\text{child}}, k+1, b_t, b_{\text{next}})$ onto the heap.
+
+#### 3. Normalize Expected Horizon
+After `50` node expansions, compute the probability-weighted expected power demand for each look-ahead second:
 
 ```math
 \hat{P}_{\text{dem}}(t+k \mid t) = \frac{\text{num}[k]}{\text{den}[k]}, \qquad \text{with } \hat{P}_{\text{dem}}(t \mid t) = P_{\text{dem}}(t)
 ```
+
 This recursive **fine-to-coarse projection** allows `BN-Asym` to compute tight expected kW values at every branch while keeping heap keys anchored in the dense coarse lookup table.
 
 ### 2.5 Receding-Horizon Optimization & Cost Function Redesign
 
 At each 1-second step, `solve_mpc_step(...)` solves the finite-horizon optimal control problem over a discrete candidate grid of $17$ supercapacitor commands:
 
-$$P_{\text{sc,cmd}} \in \{-80,\; -70,\; \dots,\; 0,\; \dots,\; +70,\; +80\}\text{ kW}$$
+```math
+P_{\text{sc,cmd}} \in \{-80, -70, \dots, 0, \dots, +70, +80\}\text{ kW}
+```
 
 Evaluating an explicit bounded grid guarantees deterministic runtime and avoids numerical convergence failures common in nonlinear solvers.
 
 #### A. Why the Initial Quadratic Cost Function Failed
 The initial design penalized battery power uniformly across all load levels:
 
-$$J_{\text{initial}} = \sum_{k=0}^{H-1} \Big[ W_{\text{batt}}\, P_{\text{batt}}^2(k) \;+\; W_{\text{soc}}\, \big(\text{SoC}_{\text{sc}}(k) - 0.55\big)^2 \;+\; W_{\text{therm}}\, \max\!\big(0,\; T_{\text{batt}}(k) - 40.0\big)^2 \Big]$$
+```math
+J_{\text{initial}} = \sum_{k=0}^{H-1} \Big[ W_{\text{batt}}\, P_{\text{batt}}^2(k) + W_{\text{soc}}\, \big(\text{SoC}_{\text{sc}}(k) - 0.55\big)^2 + W_{\text{therm}}\, \max\big(0, T_{\text{batt}}(k) - 40.0\big)^2 \Big]
+```
 
 with $W_{\text{batt}} = 1.0$, $W_{\text{soc}} = 2.0$, and $W_{\text{therm}} = 200.0$.
 
@@ -172,19 +201,25 @@ This revealed a critical **control-behavior mismatch**:
 Even adding a small base term (`W_BATT_BASE = 0.05`) alongside a deadband failed for the exact same scaling reason: at `20 kW`, $0.05 \times 20^2 = 20.0$ still outweighed the `0.245` SoC penalty by over $80\times$.
 
 #### B. Final Solution: True Deadband Cost Function
-To align the optimization objective directly with **peak shaving and reserve preservation**, the battery penalty was replaced with an asymmetric **zero-penalty deadband** matching the mild-driving zone ($[-10,\; +25]\text{ kW}$):
+To align the optimization objective directly with **peak shaving and reserve preservation**, the battery penalty was replaced with an asymmetric **zero-penalty deadband** matching the mild-driving zone ($[-10, +25]\text{ kW}$):
 
-$$e_{\text{pos}}(k) = \max\!\big(0,\; P_{\text{batt}}(k) - 25.0\big), \qquad e_{\text{neg}}(k) = \max\!\big(0,\; -P_{\text{batt}}(k) - 10.0\big)$$
+```math
+e_{\text{pos}}(k) = \max\big(0, P_{\text{batt}}(k) - 25.0\big), \qquad e_{\text{neg}}(k) = \max\big(0, -P_{\text{batt}}(k) - 10.0\big)
+```
 
-$$e_{\text{excess}}(k) = e_{\text{pos}}(k) + e_{\text{neg}}(k)$$
+```math
+e_{\text{excess}}(k) = e_{\text{pos}}(k) + e_{\text{neg}}(k)
+```
 
-$$J_{\text{final}} = \sum_{k=0}^{H-1} \Big[ W_{\text{base}}\, P_{\text{batt}}^2(k) \;+\; W_{\text{excess}}\, e_{\text{excess}}^2(k) \;+\; W_{\text{soc}}\, \big(\text{SoC}_{\text{sc}}(k) - 0.55\big)^2 \;+\; W_{\text{therm}}\, \max\!\big(0,\; T_{\text{batt}}(k) - 40.0\big)^2 \Big]$$
+```math
+J_{\text{final}} = \sum_{k=0}^{H-1} \Big[ W_{\text{base}}\, P_{\text{batt}}^2(k) + W_{\text{excess}}\, e_{\text{excess}}^2(k) + W_{\text{soc}}\, \big(\text{SoC}_{\text{sc}}(k) - 0.55\big)^2 + W_{\text{therm}}\, \max\big(0, T_{\text{batt}}(k) - 40.0\big)^2 \Big]
+```
 
 with final tuned weights:
 * **$W_{\text{base}} = 0.0$:** Eliminates all penalty inside $[-10, +25]\text{ kW}$, stopping the controller from wasting SC charge on mild cruising ripples.
 * **$W_{\text{excess}} = 1.0$:** Penalizes battery power quadratically *only* when demand exits the deadband.
 * **$W_{\text{soc}} = 200.0$:** Provides a meaningful restoring pull back toward `0.55` whenever demand rests inside the deadband, actively rebuilding headroom for the next spike.
-* **$W_{\text{therm}} = 200.0$:** Soft thermal ceiling penalty if predicted $T_{\text{batt}} > 40.0\;^\circ\text{C}$.
+* **$W_{\text{therm}} = 200.0$:** Soft thermal ceiling penalty if predicted $T_{\text{batt}} > 40.0\ ^\circ\text{C}$.
 
 The optimizer selects $P_{\text{sc,cmd}}^* = \arg\min J_{\text{final}}$, applies **only the first control action** ($k = 0$) to the actual vehicle state, advances time to $t+1$, and repeats the entire cycle (receding-horizon control).
 
@@ -193,8 +228,8 @@ The optimizer selects $P_{\text{sc,cmd}}^* = \arg\min J_{\text{final}}$, applies
 | Design Component | Choice Made | Why It Was Chosen |
 | :--- | :--- | :--- |
 | **Prediction Horizon** | $H = 5\text{ s}$ ($\Delta t = 1\text{ s}$) | Balances anticipating surges against stochastic driving decay and ~15.75 s SC full-power duration. |
-| **Probabilistic Model** | BN: $(P_{t-1}, P_t, \text{SoC}_t) \rightarrow P_{t+1}$ | Captures momentum and SoC context without the complexity of deep sequence models. |
-| **Discretization** | Asymmetric Lookup ($6\times 6\times 4 \rightarrow$ up to $18$ bins) | Cuts 1-step RMSE by **19.9%** (`31.46` $\rightarrow$ `25.20 kW`) without 3D parent-table sparsity. |
+| **Probabilistic Model** | BN: $`(P_{t-1}, P_t, \text{SoC}_t) \rightarrow P_{t+1}`$ | Captures momentum and SoC context without the complexity of deep sequence models. |
+| **Discretization** | Asymmetric Lookup ($6 \times 6 \times 4 \rightarrow$ up to $18$ bins) | Cuts 1-step RMSE by **19.9%** (`31.46` $\rightarrow$ `25.20 kW`) without 3D parent-table sparsity. |
 | **Tree Search** | Best-first `heapq`, `MAX_TREE_NODES = 50` | Keeps look-ahead runtime bounded and predictable instead of exponential. |
 | **Cost Function** | `[-10, +25]` kW Deadband (`W_base=0.0`, `W_soc=200.0`) | Stops premature SC drain during mild cruising; drops `BN-Asym` peak power by **11.62%** vs. `RB`. |
 | **Solver** | 17-point discrete grid (`-80` to `+80 kW`) | Guarantees feasible control inputs with zero convergence issues. |
@@ -211,15 +246,21 @@ The control framework is trained and evaluated on real-world electric vehicle (E
 
 Raw telemetry files stored in MATLAB v7.3 (HDF5) format (`Raw.mat` across Drive Folders `2, 4, 6, 8, 10, 12, 14`) were converted into unified, time-aligned 1 Hz datasets through a two-stage preprocessing pipeline:
 
-1. **Signal Alignment & Resampling (`01_mat_to_csv_conversion.py`):**
-   * Extracted five core telemetry channels—**Current (`Curr_A`)**, **Voltage (`Volt_V`)**, **Battery State of Charge (`SoC_pct`)**, **Temperature (`Temp_C`)**, and **Epoch timestamp (`Epoch_s`)**—along with their respective time vectors.
-   * Identified the overlapping time window across all five channels, linearly interpolated them onto a common **1 Hz grid**, and computed instantaneous electrical power and regenerative braking flags:
-     $$P_{\text{dem}}(t) = \frac{V(t) \cdot I(t)}{1000}\text{ (kW)}, \qquad \text{Is\_Regen}(t) = \begin{cases} 1, & I(t) < 0 \\ 0, & \text{otherwise} \end{cases}$$
+#### 1. Signal Alignment & Resampling (`01_mat_to_csv_conversion.py`)
+* Extracted five core telemetry channels—**Current (`Curr_A`)**, **Voltage (`Volt_V`)**, **Battery State of Charge (`SoC_pct`)**, **Temperature (`Temp_C`)**, and **Epoch timestamp (`Epoch_s`)**—along with their respective time vectors.
+* Identified the overlapping time window across all five channels, linearly interpolated them onto a common **1 Hz grid**, and computed instantaneous electrical power and regenerative braking flags:
 
-2. **Idle-Gap Removal & Trip Segmentation (`02_eda_and_trip_segmentation.py`):**
-   * Continuous drive logs were split into discrete driving trips by detecting contiguous idle or interpolated stretches where $|I(t)| < 1.0\text{ A}$ for **120 seconds (2 minutes) or longer**.
-   * Segments shorter than **120 seconds** or with low current variance ($\sigma_I < 5.0\text{ A}$) were filtered out.
-   * Each valid trip received a unique identifier (`f{folder}_t{index}`), a relative time axis (`Trip_Time_s`), and a strict **folder-level train/test split** so the controller is never evaluated on data from the same driving session it learned from.
+```math
+P_{\text{dem}}(t) = \frac{V(t) \cdot I(t)}{1000}\text{ (kW)}, \qquad \text{Is-Regen}(t) = \begin{cases}
+1, & I(t) < 0 \\
+0, & \text{otherwise}
+\end{cases}
+```
+
+#### 2. Idle-Gap Removal & Trip Segmentation (`02_eda_and_trip_segmentation.py`)
+* Continuous drive logs were split into discrete driving trips by detecting contiguous idle or interpolated stretches where $\vert{}I(t)\vert{} < 1.0\text{ A}$ for **120 seconds (2 minutes) or longer**.
+* Segments shorter than **120 seconds** or with low current variance ($\sigma_I < 5.0\text{ A}$) were filtered out.
+* Each valid trip received a unique identifier (`f{folder}_t{index}`), a relative time axis (`Trip_Time_s`), and a strict **folder-level train/test split** so the controller is never evaluated on data from the same driving session it learned from.
 
 ### 3.2 Dataset Summary & Train/Test Split
 
@@ -248,8 +289,8 @@ For closed-loop simulation (`04_mpc_simulation.py`), the telemetry-derived vehic
 * **Main Battery Pack:** Estimated **`~94.4 kWh`** median capacity (inferred from `44` training trips with $>5\%$ $\Delta\text{SoC}$).
 * **Supercapacitor (SC) Bank:** **`350 Wh`** usable energy capacity, **`±80 kW`** charge/discharge limit, bounded to **`SoC ∈ [0.20, 0.90]`** (initialized at **`0.55`**).
 * **Thermal Dynamics (`thermal_params.json`):** Fitted across `1,295` 60-second windows:
-  * Heating coefficient ($a_{\text{heat}}$): $5.11 \times 10^{-8}\;^\circ\text{C}/(\text{s}\cdot\text{A}^2)$
-  * Cooling coefficient ($b_{\text{cool}}$): $1.51 \times 10^{-5}\;\text{s}^{-1}$ (thermal time constant $\tau \approx 66,109\text{ s}$, or `~18.4 hours`)
+  * Heating coefficient ($a_{\text{heat}}$): $5.11 \times 10^{-8}\ ^\circ\text{C}/(\text{s}\cdot\text{A}^2)$
+  * Cooling coefficient ($b_{\text{cool}}$): $1.51 \times 10^{-5}\ \text{s}^{-1}$ (thermal time constant $\tau \approx 66,109\text{ s}$, or `~18.4 hours`)
   * Ambient baseline ($T_{\text{amb}}$): `29.96 °C`
   * 60-second window fit: $R^2 = 0.0994$ (a soft safety ceiling of **`40.0 °C`** is enforced in the MPC cost function)
 
@@ -286,11 +327,14 @@ Walking through the three distinct regimes in the zoomed `2000–4000 s` window:
 3. **Heavy Load Cluster & Recovery (`3020–3600 s`):**
    As intense acceleration surges arrive—culminating in the **`~340 kW` peak near `3350 s`**—`BN-Asym` deploys its full **`+80 kW` supercapacitor rating** to cushion the battery, dipping cleanly down to the `0.20` lower bound rather than hitting it prematurely. Immediately afterward, during deceleration around `3560 s`, it recovers sharply to **`~0.88` SoC**, restoring headroom for the final segment of the trip.
 
+<img src="BN_MPC_EV_Project/05_results/plots/02_trip_power_split_and_soc.png" alt="Trip f4_t010 comparison" width="700">
+
 ### 4.3 Battery Thermal Trajectory (`f4_t010`)
 
 Across all four controllers, battery temperature climbs only slightly from `~17.3 °C` to under `20 °C` over the full trip—remaining well below the **`40.0 °C` soft safety ceiling**. On average across all 36 unseen test trips, peak battery temperature dropped marginally from `18.786 °C` (`RB`) to **`18.732 °C`** (`BN-Coarse` and `BN-Asym`, a **`-0.054 °C`** difference).
 
 This confirms an important diagnostic insight: **the thermal penalty term (`W_THERMAL = 200.0`) never needed to trigger in this dataset.** All observed performance gains on these trips were driven by **peak power shaving, RMS stress reduction, and proactive SC SoC reserve management**—though under hotter ambient conditions (`35–45 °C` typical of commercial fleets), the lower RMS current would directly translate into stronger thermal headroom.
+<img src="BN_MPC_EV_Project/05_results/plots/03_trip_battery_temperature.png" alt="Trip f4_t010 comparison" width="700">
 
 ---
 
@@ -314,9 +358,17 @@ Across a modest 50-vehicle commercial depot, that single architectural decision 
 
 #### B. Peak Buffer: 80 kW Supercapacitor Bank (16-Second Pulse)
 * **Delivered Pulse Energy:**
-  $$80\text{ kW} \times 16\text{ s} = 1.28\text{ MJ} = 0.356\text{ kWh}$$
+
+```math
+80\text{ kW} \times 16\text{ s} = 1.28\text{ MJ} = 0.356\text{ kWh}
+```
+
 * **Required Nameplate Capacity** (assuming 75% Depth of Discharge from $V_{\max}$ to $0.5\,V_{\max}$):
-  $$\frac{0.356\text{ kWh}}{0.75} = 0.474\text{ kWh}\;(1.71\text{ MJ})$$
+
+```math
+\frac{0.356\text{ kWh}}{0.75} = 0.474\text{ kWh}\ (1.71\text{ MJ})
+```
+
 * **Supercapacitor Module Cost** (`~$10,000/kWh` benchmark): **`₹4.08 lakh`** for the full `0.474 kWh` nameplate capacity (~₹4.38 lakh if derated strictly to a 20%–90% energy window).
 * **Power Electronics Interface:** 80 kW bi-directional DC-DC converter and active balancing hardware = **`₹2.00 lakh`**.
 * **Total Hybrid Upfront Cost Premium:** ₹4.08 lakh + ₹2.00 lakh = **`₹6.08 lakh`**.
@@ -380,35 +432,3 @@ Across **36 unseen test trips**, the key takeaways are:
 4. **Online Adaptation:** Extend the offline Bayesian Network with incremental Dirichlet/BDeu count updates so the transition probabilities adapt continuously to specific commercial fleet routes, driver habits, and seasonal traffic shifts.
 
 ---
-
-## 7. Gaps in the Research Paper (Roadmap for Academic Publication)
-
-While this repository documents a complete, reproducible engineering prototype, elevating this work into a peer-reviewed academic paper (e.g., IEEE Transactions or *Applied Energy*) would require addressing the following methodological and structural gaps as future work:
-
-* **Formal Literature Review & Research Positioning:** A structured comparison against established HESS Energy Management Strategies—including Dynamic Programming (DP), Pontryagin's Minimum Principle (PMP), Markov-Chain Stochastic MPC, and Reinforcement Learning (RL)—is needed to formally position the Asymmetric Bayesian Network against the state of the art.
-* **Perfect-Forecast (Oracle) Upper Bound:** Benchmarking `BN-Asym` against an Oracle MPC (which feeds the true future 5-second power demand into the exact same deadband optimizer) would quantify how close the probabilistic forecaster comes to the theoretical performance ceiling of a 5-second horizon.
-* **Statistical Significance & Distributional Spread:** Current benchmark tables report mean performance across the 36 unseen test trips. Adding standard deviations (or median and IQR) alongside paired non-parametric significance tests (e.g., Wilcoxon signed-rank test) would confirm that peak-shaving gains are statistically consistent across diverse trips rather than driven by outliers.
-* **Real-Time Computational Profiling:** Because the controller operates at 1 Hz ($\Delta t = 1.0\text{ s}$), reporting mean and worst-case per-step solve times (in milliseconds) for the 50-node `heapq` tree and 17-point grid search—along with target hardware specs—is necessary to validate real-time embedded feasibility.
-* **Hyperparameter Sensitivity & Ablation Studies:** Systematic ablations over the prediction horizon ($H$), node budget (`MAX_TREE_NODES` at e.g. `10, 50, 150`), and deadband/SoC weights (`W_SC_SOC` at e.g. `50, 200, 500`) would rigorously defend the chosen tuning parameters.
-* **Publication-Standard Framing & Citations:** Adding a standalone Abstract, Keywords, a formal Nomenclature table defining all symbols and units, exact software package versions for reproducibility, and numbered citations for the EV telemetry dataset, BDeu prior, Arrhenius supercapacitor aging, and battery cost benchmarks.
-
----
-
-## 8. Project Structure
-
-```text
-BN_MPC_EV_Project/
-├── 03_notebooks/
-│   ├── 01_mat_to_csv_conversion.py      # MATLAB v7.3 (HDF5) -> 1 Hz CSV
-│   ├── 02_eda_and_trip_segmentation.py  # Idle-gap trip segmentation (Train: 8,10,12,14 | Test: 2,4,6)
-│   ├── 03_bayesian_network.py           # Coarse BN + Asymmetric Lookup
-│   ├── 04_mpc_simulation.py             # 4-controller benchmark & deadband MPC
-│   └── 05_benchmarking_and_plots.py     # Aggregate & zoomed f4_t010 (2000-4000 s) plots
-├── 04_models/
-│   └── bn_power_predictor.pkl           # Saved coarse & asymmetric BN tables
-└── 05_results/
-    └── metrics/
-        ├── thermal_params.json
-        ├── clean_trip_summary.csv
-        └── controller_benchmark_summary.csv
-```
