@@ -15,7 +15,8 @@ BN_MPC_EV_Project
 
 ## Dataset 
 The dataset can be found online and belong to Stanford Energy Control Laboratory.  
-The 01_raw_data & 02_processed_data is abailable below and was not uploaded to github because the file were too large.
+The 01_raw_data & 02_processed_data is abailable below and was not uploaded to github because the file were too large.  
+Folder Link: https://drive.google.com/drive/folders/1RYNI4KBdlgy7hmsjsT968XeEPha8Ei1Q?usp=sharing
 
 # Project Description:
 
