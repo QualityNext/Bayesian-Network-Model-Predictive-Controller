@@ -84,15 +84,26 @@ where the fitted coefficients are:
 
 To prove that probabilistic forecasting and optimization genuinely add value, two simpler baselines were implemented under the exact same physical constraints:
 
-1. **Rule-Based (`RB`) Controller:**
-   A purely reactive threshold strategy that requires zero forecasting:
-   $$P_{\text{sc}}^{\text{RB}}(t) = \begin{cases} \min(P_{\text{dem}}(t) - 25.0,\; 80.0), & \text{if } P_{\text{dem}}(t) > 25.0\text{ kW and } \text{SoC}_{\text{sc}}(t) > 0.20 \\ \max(P_{\text{dem}}(t) + 10.0,\; -80.0), & \text{if } P_{\text{dem}}(t) < -10.0\text{ kW and } \text{SoC}_{\text{sc}}(t) < 0.90 \\ 0, & \text{otherwise} \end{cases}$$
-   *Weakness:* It has no awareness of upcoming load transitions or SoC recovery, frequently draining the SC down to `0.20` during moderate accelerations.
+### 1. Rule-Based (`RB`) Controller
+A purely reactive threshold strategy that requires zero forecasting:
 
-2. **Deterministic MPC (`Det-MPC`):**
-   Uses the exact same receding-horizon optimizer as the Bayesian Network controller, but replaces the probabilistic forecast with a **naive persistence assumption** over the 5-second horizon ($H = 5\text{ s}$):
-   $$\hat{P}_{\text{dem}}(t+k \mid t) = P_{\text{dem}}(t), \qquad k = 0, 1, \dots, 4$$
-   *Weakness:* Real driving changes rapidly within 5 seconds; assuming a flat power level causes the controller to either over-commit SC energy during brief ripples or fail to anticipate decay after a peak.
+```math
+P_{\text{sc}}^{\text{RB}}(t) =
+\begin{cases}
+\min(P_{\text{dem}}(t) - 25.0,\; 80.0), & \text{if } P_{\text{dem}}(t) > 25.0\text{ kW and } \text{SoC}_{\text{sc}}(t) > 0.20 \\
+\max(P_{\text{dem}}(t) + 10.0,\; -80.0), & \text{if } P_{\text{dem}}(t) < -10.0\text{ kW and } \text{SoC}_{\text{sc}}(t) < 0.90 \\
+0, & \text{otherwise}
+\end{cases}
+```
+
+### 2. Deterministic MPC (`Det-MPC`)
+Uses the exact same receding-horizon optimizer as the Bayesian Network controller, but replaces the probabilistic forecast with a **naive persistence assumption** over the 5-second horizon ($H = 5\text{ s}$):
+
+```math
+\hat{P}_{\text{dem}}(t+k \mid t) = P_{\text{dem}}(t), \qquad k = 0, 1, \dots, 4
+```
+
+*Weakness:* Real driving changes rapidly within 5 seconds; assuming a flat power level causes the controller to either over-commit SC energy during brief ripples or fail to anticipate decay after a peak.
 
 ### 2.3 Probabilistic Forecaster: Bayesian Network & Asymmetric Lookup
 
@@ -130,10 +141,13 @@ Evaluating *every* possible future branch across a 5-second horizon ($H = 5$) gr
    * For each child state $s_{\text{next}}$ with $p_{\text{child}} = p_{\text{cum}} \cdot P(s_{\text{next}} \mid \cdot) \ge 10^{-4}$:
      * Accumulate its probability-weighted mean power into horizon step $k$:
        $$\text{num}[k] \mathrel{+}= p_{\text{child}} \cdot \bar{P}(s_{\text{next}}), \qquad \text{den}[k] \mathrel{+}= p_{\text{child}}$$
-     * If $k + 1 < H$, map the predicted fine sub-bin back to its parent coarse bin ($b_{\text{next}} = \text{fine\_to\_coarse}[s_{\text{next}}]$) and push $(-p_{\text{child}},\; k+1,\; b_t,\; b_{\text{next}})$ onto the heap.
-3. **Normalize Expected Horizon:** After `50` node expansions, compute the probability-weighted expected power demand for each look-ahead second:
-   $$\hat{P}_{\text{dem}}(t+k \mid t) = \frac{\text{num}[k]}{\text{den}[k]}, \qquad \text{with } \hat{P}_{\text{dem}}(t \mid t) = P_{\text{dem}}(t)$$
+     * If $k + 1 < H$, map the predicted fine sub-bin back to its parent coarse bin ($b_{\text{next}} =$ `fine_to_coarse` $[s_{\text{next}}]$) and push $(-p_{\text{child}},\; k+1,\; b_t,\; b_{\text{next}})$ onto the heap.
 
+3. **Normalize Expected Horizon:** After `50` node expansions, compute the probability-weighted expected power demand for each look-ahead second:
+
+```math
+\hat{P}_{\text{dem}}(t+k \mid t) = \frac{\text{num}[k]}{\text{den}[k]}, \qquad \text{with } \hat{P}_{\text{dem}}(t \mid t) = P_{\text{dem}}(t)
+```
 This recursive **fine-to-coarse projection** allows `BN-Asym` to compute tight expected kW values at every branch while keeping heap keys anchored in the dense coarse lookup table.
 
 ### 2.5 Receding-Horizon Optimization & Cost Function Redesign
