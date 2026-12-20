@@ -327,14 +327,12 @@ Walking through the three distinct regimes in the zoomed `2000–4000 s` window:
 3. **Heavy Load Cluster & Recovery (`3020–3600 s`):**
    As intense acceleration surges arrive—culminating in the **`~340 kW` peak near `3350 s`**—`BN-Asym` deploys its full **`+80 kW` supercapacitor rating** to cushion the battery, dipping cleanly down to the `0.20` lower bound rather than hitting it prematurely. Immediately afterward, during deceleration around `3560 s`, it recovers sharply to **`~0.88` SoC**, restoring headroom for the final segment of the trip.
 
-<img src="BN_MPC_EV_Project/05_results/plots/02_trip_power_split_and_soc.png" alt="Trip f4_t010 comparison" width="700">
 
 ### 4.3 Battery Thermal Trajectory (`f4_t010`)
 
 Across all four controllers, battery temperature climbs only slightly from `~17.3 °C` to under `20 °C` over the full trip—remaining well below the **`40.0 °C` soft safety ceiling**. On average across all 36 unseen test trips, peak battery temperature dropped marginally from `18.786 °C` (`RB`) to **`18.732 °C`** (`BN-Coarse` and `BN-Asym`, a **`-0.054 °C`** difference).
 
 This confirms an important diagnostic insight: **the thermal penalty term (`W_THERMAL = 200.0`) never needed to trigger in this dataset.** All observed performance gains on these trips were driven by **peak power shaving, RMS stress reduction, and proactive SC SoC reserve management**—though under hotter ambient conditions (`35–45 °C` typical of commercial fleets), the lower RMS current would directly translate into stronger thermal headroom.
-<img src="BN_MPC_EV_Project/05_results/plots/03_trip_battery_temperature.png" alt="Trip f4_t010 comparison" width="700">
 
 ---
 
