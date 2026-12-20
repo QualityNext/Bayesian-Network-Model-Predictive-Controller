@@ -1,0 +1,9 @@
+{
+  "heating_ratio_c_per_s_a2": 5.109904475608708e-08,
+  "cooling_ratio_per_s": 1.5126570328128522e-05,
+  "t_ambient_c": 29.9643155183835,
+  "thermal_time_constant_s": 66108.83883840186,
+  "fit_r2_60s": 0.09935621947727036,
+  "num_windows": 1295,
+  "window_dt_s": 60
+}
